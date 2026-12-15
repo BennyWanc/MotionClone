@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MotionClone: Making a Single Drawing Dance | CS 180/280A Final Project</title>
+<meta name="description" content="MotionClone moves a person's motion from an ordinary video onto a single 2D anime drawing with pose tracking, proportion-aware retargeting and mesh warping. Watch the demos and compare the results.">
+<meta property="og:title" content="MotionClone: Making a Single Drawing Dance">
+<meta property="og:description" content="Pose tracking + retargeting + mesh warping animates one anime drawing from any dance video. CS 180/280A final project, UC Berkeley, Fall 2026.">
+<meta property="og:image" content="assets/poster/final_dance.jpg">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="#top">CS 180/280A · Final Project</a>
+    <nav aria-label="Sections">
+      <a href="#results">Results</a>
+      <a href="#how">How it works</a>
+      <a href="#evaluation">Evaluation</a>
+      <a href="#diffusion">vs. Diffusion</a>
+      <a href="#animals">Beyond humans</a>
+      <a href="#paper">Paper</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- ================= HERO ================= -->
+<section class="hero">
+  <div class="wrap">
+    <p class="eyebrow">UC Berkeley · CS 180/280A · Fall 2026</p>
+    <h1>MotionClone</h1>
+    <p class="subtitle">We make a drawing dance by tracking a person in a video and moving the character’s original artwork. Watch one performance drive two characters with different proportions.</p>
+    <p class="authors">ChenYu Wan · Zian Pan · Haoming Chen · Steven Sun · Haocheng Xi</p>
+    <p class="affil">University of California, Berkeley</p>
+    <div class="buttons">
+      <a class="btn" href="#results">Videos</a>
+      <a class="btn ghost" href="#evaluation">Numbers</a>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="player">
+      <video controls autoplay muted loop playsinline preload="metadata" poster="assets/poster/final_dance.jpg" aria-label="A woman dances in a studio on the left. Our male and female anime characters copy her moves in the middle and on the right.">
+        <source src="assets/video/final_dance.mp4" type="video/mp4">
+      </video>
+      <p class="cap"><b>Final result.</b> Left: a 20-second dance video. Middle and right: our two characters, each animated from one front-facing drawing. The labels at the bottom of each panel show which hand, shoe and head view the system picked for that frame. Driving video: Bilibili creator 扶摇阿窈啊, as included in the HybrIK repository examples.</p>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="num">1 drawing</div><div class="lbl">per character, plus a small set of pre-drawn hand, shoe and head views.</div></div>
+      <div class="stat"><div class="num">3.9°</div><div class="lbl">mean limb-angle error on jumping jacks. The Wan2.2-Animate diffusion model gets 4.3° on the same clip.</div></div>
+      <div class="stat"><div class="num">93 s</div><div class="lbl">for both characters on a laptop CPU using the check-in 2 renderer without finger tracking, on a 6-second clip.</div></div>
+      <div class="stat"><div class="num">2 characters</div><div class="lbl">animated from the same performance, each with its own skeleton and artwork.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= IDEA ================= -->
+<section class="block" id="idea">
+  <div class="wrap">
+    <p class="eyebrow">The idea</p>
+    <h2>A puppet made of tiny triangles</h2>
+    <div class="grid2 wide-left">
+      <div class="prose">
+        <p class="lead">To animate a drawn character today, an artist either rigs it by hand and keyframes every move, or builds a 3D model. New video AI models (diffusion models) can animate a picture straight from a dance video, but they redraw the character in every frame. That takes a large GPU, and the outfit, hair and face can quietly change from frame to frame.</p>
+        <p>We asked a simpler question: <b>how far can you get by only moving the pixels of the drawing you already have?</b> Our answer works like a shadow puppet. A pose tracker finds the person's skeleton in each video frame. We give the drawing the same pose while keeping its own anime proportions. Then we bend the picture along with its skeleton, like a puppet cut into thousands of tiny triangles.</p>
+        <p>The core is simple and classical: keypoints, a triangle mesh and piecewise affine warps, the same tools as the face-morphing project in this class. Most of our work went into the details that make it look right: the sleeves, the head, hands and shoes turning, the seams, and the sharpness of the lines.</p>
+      </div>
+      <figure class="plain">
+        <div style="display:flex; justify-content:center; gap:4%; padding:18px 18px 0; background:#fff">
+          <img src="assets/img/male.png" alt="Male anime character in a beige and orange hooded jacket, standing in an A-pose" style="width:44%">
+          <img src="assets/img/female.png" alt="Female anime character with teal hair, a cropped white jacket and shorts, standing in an A-pose" style="width:44%">
+        </div>
+        <figcaption><b>Our two characters.</b> Designed by our team for this project. Each one is a single 1086×1448 PNG with a transparent background, in a front-facing A-pose.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- ================= RESULTS ================= -->
+<section class="block" id="results">
+  <div class="wrap">
+    <p class="eyebrow">Results</p>
+    <h2>From jumping jacks to a full dance</h2>
+    <p class="lead">The same pipeline drives both characters from any single-person video where the dancer mostly faces the camera. These are still frames from the final 20-second dance above.</p>
+    <figure>
+      <img src="assets/img/final_frames.jpg" alt="Four moments from the dance: arms out to the side, a lunge with arms raised to one side, arms crossed in front, and both arms overhead. Each moment shows the dancer and both characters in the same pose." loading="lazy">
+      <figcaption><b>Four moments from the final dance</b> (driving video | male | female). Arms out, a side lunge, crossed arms in front of the body, and both arms overhead. The text at the bottom of each panel is the hand, shoe and head view the system chose in that frame.</figcaption>
+    </figure>
+
+    <h3>How it evolved over the semester</h3>
+    <div class="grid2 wide-left">
+      <div class="player">
+        <video controls muted playsinline preload="none" poster="assets/poster/progression.jpg" aria-label="One-minute reel: check-in 1 jumping jacks and dance, check-in 2 skin-weight and head fixes, and the final dance">
+          <source src="assets/video/progression.mp4" type="video/mp4">
+        </video>
+        <p class="cap"><b>One-minute progression reel</b> (no sound). Check-in 1 baseline, check-in 2 deformation fixes, final version with view swapping and image filtering.</p>
+      </div>
+      <div class="prose small">
+        <h4><span class="tag ci1">Check-in 1</span> A working baseline</h4>
+        <p>We designed the two characters, ran the pose tracker on the artwork itself, and built the first renderer for body and fingers. It already followed jumping jacks and a stock dance clip, but sleeves smeared and the head was glued to the torso.</p>
+        <h4><span class="tag ci2">Check-in 2</span> Fixing the deformation</h4>
+        <p>Skin weights measured through the drawing instead of through empty space, a neck pivot for head tilt, and a spring for the hair. We also ran our first baselines: a diffusion model and transfer to animals.</p>
+        <h4><span class="tag fin">Final</span> Details and image quality</h4>
+        <p>Hands, shoes and heads now switch to pre-drawn views when they turn out of the picture plane. Three filters from class clean up the seams, the line sharpness and fast motion.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PIPELINE ================= -->
+<section class="dark" id="how">
+  <div class="wrap">
+    <p class="eyebrow">How it works</p>
+    <h2>Four steps, every frame</h2>
+    <p class="lead" style="color:var(--navy-text)">Each character is one drawing with a skeleton we checked by hand. For each frame of the video:</p>
+    <div class="cards">
+      <div class="card"><div class="n">1</div><h4>Track</h4><p>MediaPipe finds 33 body points on the dancer, plus 21 points per hand and the face in zoomed-in crops.</p></div>
+      <div class="card"><div class="n">2</div><h4>Retarget</h4><p>From each bone of the dancer we keep only its direction. The character's skeleton is rebuilt with its own bone lengths.</p></div>
+      <div class="card"><div class="n">3</div><h4>Skin</h4><p>A triangle mesh covers the drawing. Each mesh point is tied to nearby bones, with weights measured through the mesh.</p></div>
+      <div class="card"><div class="n">4</div><h4>Warp</h4><p>Moving bones drag the mesh, and each triangle drags its pixels with an affine map. Then we filter the frame.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="method">
+  <div class="wrap">
+
+    <!-- Rig the drawing -->
+    <div class="method" style="border-top:0; margin-top:0">
+      <h3><span class="tag ci1">Check-in 1</span> Step 0: a skeleton for the drawing</h3>
+      <div class="grid2">
+        <div class="prose">
+          <p>We ran the same pretrained pose model on our artwork that we run on the video. This worked better than we expected: shoulders, elbows, wrists, hips, knees and ankles were found on both characters with visibility ≥ 0.98, even though the model was trained on photos of real people.</p>
+          <p>Two points needed a hand fix. MediaPipe has no neck point (the midpoint of the shoulders falls on the chest), so we moved the neck to the base of the neck. On the male character the model put the nose on the forehead, because anime faces have different proportions. The lesson: <b>a pose model trained on people transfers well to anime bodies, but not to anime faces, hands and feet.</b> That is why those parts get special treatment later.</p>
+        </div>
+        <figure><img src="assets/img/keypoints.jpg" alt="Both characters with their detected skeletons drawn on top" loading="lazy"><figcaption>MediaPipe Pose keypoints on our two characters. The neck (both) and the male nose were corrected by hand.</figcaption></figure>
+      </div>
+    </div>
+
+    <!-- Retarget -->
+    <div class="method">
+      <h3><span class="tag ci1">Check-in 1</span> Step 2: keep the character's proportions</h3>
+      <div class="prose">
+        <p>Our characters have longer legs and bigger heads than the dancer. Copying the dancer's joint positions straight onto the drawing (direct coordinate mapping) would stretch and shrink the limbs. We measured this on the 20-second dance: after scaling the dancer to the character's torso height, direct mapping changes the male character's limb lengths by <b>15% on average</b> (shins 18–20%, upper arms 18–19%), and in <b>87% of frames</b> at least one limb is off by more than 20%.</p>
+        <p>Instead we walk down the skeleton from the hips and, for each bone, use the dancer's bone <i>direction</i> with the character's own bone <i>length</i>. A few details make this hold up on real dance video:</p>
+        <ul class="tight">
+          <li><b>Foreshortening.</b> When the dancer reaches toward the camera, the 2D bone gets shorter. We shorten the character's bone by the same ratio, clamped to [0.55, 1].</li>
+          <li><b>Torso.</b> An affine map fitted to the shoulders and hips lets the torso narrow when the dancer turns (to at least 80% of its width).</li>
+          <li><b>Ground lock.</b> The lowest shoe follows the dancer's lowest foot. The floor height is a rolling maximum over 1.3 s, so the character does not float when the dancer steps back.</li>
+          <li><b>Smoothing.</b> All tracks go through a One-Euro filter with gap filling, so the character does not jitter.</li>
+          <li><b>Draw order.</b> MediaPipe's depth estimate decides whether each arm and leg is in front of or behind the body, with hysteresis, so crossed arms overlap correctly.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Geodesic weights -->
+    <div class="method">
+      <h3><span class="tag ci2">Check-in 2</span> Step 3: skin weights measured through the drawing</h3>
+      <div class="grid2">
+        <div class="prose">
+          <p>We triangulate the character mask (a 9-pixel grid plus contour points, Delaunay, about 5,500 points and 9,900 triangles) and skin it with linear blend skinning. Each mesh point <var>i</var> follows bone <var>b</var> with weight</p>
+          <div class="eq"><var>w</var><sub><var>ib</var></sub> ∝ exp( −( <var>D</var><sub><var>ib</var></sub><sup>2</sup> − min<sub><var>c</var></sub> <var>D</var><sub><var>ic</var></sub><sup>2</sup> ) / σ<sup>2</sup> )</div>
+          <p><b>Before:</b> <var>D</var> was the straight-line distance to the bone (σ = 18 px). A bone could reach across empty space, so the hip pulled on the jacket cuffs that rest against it, and one leg pulled on the other. <b>After:</b> <var>D</var> is the shortest path along mesh edges (Dijkstra), σ = 14 px. Influence now has to travel through the drawing itself.</p>
+          <p class="muted small">The change is small in count but large where it matters: 18 of 987 points switch their main bone, and in the clip on the right 21 of 956 points move by more than 8 px (up to 69 px). They sit on the jacket cuffs, which now go up with the arms instead of hanging halfway to the hips.</p>
+        </div>
+        <div>
+          <div class="player">
+            <video controls muted loop playsinline preload="none" poster="assets/poster/geodesic_weights.jpg" aria-label="Female character doing jumping jacks at half speed with her mesh drawn on top, before and after the skin weight change">
+              <source src="assets/video/geodesic_weights.mp4" type="video/mp4">
+            </video>
+            <p class="cap"><b>Before | after</b>, half speed, mesh drawn on top. Orange dots are the points the change moves.</p>
+          </div>
+          <figure class="mt-s"><img src="assets/img/weights_before_after.jpg" alt="Mesh points coloured by the bone they follow most, before and after. After, a few circled points near the cuffs and between the legs change colour." loading="lazy"><figcaption>Mesh points coloured by their main bone. Circled: points whose main bone changed.</figcaption></figure>
+        </div>
+      </div>
+    </div>
+
+    <!-- Warp -->
+    <div class="method">
+      <h3><span class="tag ci1">Check-in 1</span> Step 4: piecewise affine warp</h3>
+      <p class="prose">Every triangle of the rest mesh maps to its deformed copy with one affine transform, and we fill the output by inverse mapping with bilinear sampling. This is exactly the warp from the face-morphing project, applied to a skinned mesh instead of a face mesh. Because we only move pixels, the colours, line art and patterns of the drawing are kept exactly.</p>
+    </div>
+
+    <!-- Head & hair -->
+    <div class="method">
+      <h3><span class="tag ci2">Check-in 2</span> A head that tilts, hair that follows</h3>
+      <div class="grid2 wide-left">
+        <div>
+          <div class="player">
+            <video controls muted loop playsinline preload="none" poster="assets/poster/head_hair.jpg" aria-label="Driving video, then the female character before and after the head tilt and hair spring">
+              <source src="assets/video/head_hair.mp4" type="video/mp4">
+            </video>
+            <p class="cap"><b>Driving video | before | after.</b> Before, the head was glued to the torso. After, it tilts about the neck and the hair lags behind on a spring.</p>
+          </div>
+          <div class="prose mt">
+            <p>We added a neck pivot <var>n</var>, a chin and a face centre to the character's skeleton. The head angle comes from the dancer's eye and ear lines relative to the torso, clamped to ±0.5 rad:</p>
+            <div class="eq">Δθ = clip( θ<sub>eyes, ears</sub> − θ<sub>torso</sub>, ±0.5 ) &nbsp;&nbsp;&nbsp; <var>v</var>′<sub><var>i</var></sub> = <var>n</var> + <var>R</var>( Δθ · <var>s</var>(<var>y</var><sub><var>i</var></sub>) ) ( <var>v</var><sub><var>i</var></sub> − <var>n</var> )</div>
+            <p><var>s</var>(<var>y</var>) rises smoothly from 0 at the neck to 1 at the chin, so the neck bends instead of snapping. If the eye and ear lines flip (the dancer turns away), the tilt falls back to the torso angle. Hair is not tracked at all: points outside the face circle follow the head through a damped spring, which gives the lag you expect from hair.</p>
+          </div>
+        </div>
+        <figure class="plain"><img src="assets/img/head_rig.jpg" alt="Female character's upper body with the skeleton, the new neck pivot, chin and face centre, and the head mesh points coloured from face to hair" loading="lazy"><figcaption>The new head skeleton. Pale dots tilt with the face; dark red dots are hair and follow the spring.</figcaption></figure>
+      </div>
+    </div>
+
+    <!-- View swapping -->
+    <div class="method">
+      <h3><span class="tag fin">Final</span> Hands, shoes and heads that turn</h3>
+      <div class="prose">
+        <p>A flat drawing has no pixels for the back of a hand, the side of a shoe or the profile of a face. For these three parts we prepared a few extra views of the same character, and the system switches between them based on what the tracker sees:</p>
+        <ul class="tight">
+          <li><b>Hands</b> (palm, back, side, fist): which way the palm faces, from the sign of the palm normal of the 21 hand points, and how curled the fingers are.</li>
+          <li><b>Shoes</b> (front, 45°, side, toe left or right): the heel-to-toe direction of the foot.</li>
+          <li><b>Head</b> (front, 3/4, profile): the yaw of the face from the face landmarks.</li>
+        </ul>
+        <p>Raw signals flicker, so the first version swapped each hand about 17 times per 10 seconds. We smooth the signals with a centred Gaussian (σ = 3 frames, possible because we render offline), use hysteresis thresholds, and require a new state to hold for 6 frames. That brought it down to about 6.5 swaps per 10 seconds. We tried cross-fading between views, but 2–5 frame fades left a ghostly double head, so the final version cuts directly. Each view is pinned to the body at a pivot (wrist, ankle or chin) and scaled to the drawing's hand length, shoe width or face width.</p>
+      </div>
+      <figure class="mt"><img src="assets/img/sprites.jpg" alt="Grid of extra views for both characters: hands in four poses, shoes from front to side, and heads in six directions" loading="lazy"><figcaption><b>The extra views.</b> We generated them with an image-generation tool, using our character art as the reference, then cut them out, removed stray background pixels and set the pivots with a script. They are used only for hands, shoes and heads; the body is always the original drawing.</figcaption></figure>
+    </div>
+
+    <!-- Class filters -->
+    <div class="method">
+      <h3><span class="tag cls">From class</span> Three filters that make it look drawn, not warped</h3>
+      <div class="grid3">
+        <div class="card"><h4>Laplacian pyramid blending</h4><p>Where a swapped hand, shoe or head meets the body, we blend with a Laplacian pyramid (Burt and Adelson, as in the "oraple" project): low frequencies mix over a wide band, fine lines only over a narrow one. The seam disappears without blurring the line art.</p></div>
+        <div class="card"><h4>Unsharp masking</h4><p>We render on a large canvas and shrink it to video size, which softens the line art. <span style="white-space:nowrap">img + 0.6 · (img − G<sub>σ=1</sub> ∗ img)</span> restores the crisp anime lines.</p></div>
+        <div class="card"><h4>Optical-flow motion blur</h4><p>Farneback flow between consecutive frames, with the character's overall movement subtracted. Only pixels moving faster than 7 px per frame get a line blur along their motion, so fast hands streak like in real footage while the face stays sharp.</p></div>
+      </div>
+      <div class="player mt">
+        <video controls muted loop playsinline preload="metadata" aria-label="Driving video, our result without the filters, and with the three filters">
+          <source src="assets/video/filters_ablation.mp4" type="video/mp4">
+        </video>
+        <p class="cap"><b>Driving video | without filters (v3b) | with the three filters (v4).</b> Look at the wrists and ankles (seams), the outline sharpness, and the trailing hands in fast moves. The pose is identical: the filters only change the image.</p>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ================= EVALUATION ================= -->
+<section class="block" id="evaluation">
+  <div class="wrap">
+    <p class="eyebrow">Evaluation</p>
+    <h2>Does the character really copy the pose?</h2>
+    <div class="prose">
+      <p class="lead">We measure pose accuracy by running the pose tracker a second time, on our <i>output</i> video. For eight limbs (upper arms, forearms, thighs, shins) we compare the 2D direction of the limb on the character with the same limb on the dancer, frame by frame. Lower is better.</p>
+      <p>This works because the tracker finds our characters reliably (see step 0). It does not need any ground truth, and it treats our method and a diffusion model the same way. It has two limits: tracker errors on anime art count against the method, and it only checks limb directions, not how good the frame looks.</p>
+    </div>
+    <div class="table-wrap mt">
+      <table>
+        <thead><tr><th>Clip</th><th>Method</th><th class="num">Mean error</th><th class="num">Median</th><th class="num">Arms</th><th class="num">Legs</th><th class="num">Limb-frames under 15°</th></tr></thead>
+        <tbody>
+          <tr><td rowspan="3">Jumping jacks, male<br><span class="muted small">8 s, 192 frames</span></td><td>Check-in 2 renderer</td><td class="num">9.6°</td><td class="num">4.4°</td><td class="num">16.6°</td><td class="num">2.7°</td><td class="num">82.7%</td></tr>
+          <tr class="best"><td><b>Final renderer (ours)</b></td><td class="num win">3.9°</td><td class="num win">2.2°</td><td class="num win">5.4°</td><td class="num">2.3°</td><td class="num">96.4%</td></tr>
+          <tr><td>Wan2.2-Animate (diffusion)</td><td class="num">4.3°</td><td class="num">2.6°</td><td class="num">6.8°</td><td class="num win">1.8°</td><td class="num win">97.5%</td></tr>
+          <tr><td rowspan="2">Studio dance<br><span class="muted small">20 s, 600 frames</span></td><td>Final renderer, male</td><td class="num">7.7°</td><td class="num">2.9°</td><td class="num">12.7°</td><td class="num">2.7°</td><td class="num">83.0%</td></tr>
+          <tr><td>Final renderer, female</td><td class="num">10.9°</td><td class="num">3.7°</td><td class="num">18.1°</td><td class="num">3.5°</td><td class="num">76.6%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">MediaPipe Pose (heavy) on every frame; a limb is scored when both of its end points are visible in the driving video. The jumping-jack clip is the first 192 frames of our test clip; on the whole 17.5 s clip the final renderer scores 3.9° (check-in 2: 6.8°).</p>
+
+    <div class="grid2 mt">
+      <div class="prose">
+        <h4>What the numbers say</h4>
+        <ul class="tight">
+          <li><b>Our final renderer follows the pose as closely as the diffusion model</b> on jumping jacks (3.9° vs 4.3°), and much better than our own check-in 2 version (9.6°). The gain is almost all in the arms (16.6° → 5.4°). The two versions differ in several places at once (pose model size, smoothing, foreshortening, wrist handling), and we have not isolated which one matters most.</li>
+          <li><b>Legs are easy, arms are hard.</b> On the studio dance the legs stay at about 3°, but the arms reach 13–18°: crossed arms, hands near the face and arms pointing at the camera are exactly where a flat drawing has no right answer.</li>
+          <li><b>The medians (3–4°) are much lower than the means.</b> Most frames are close; the mean is pulled up by short bursts, mostly the female character's arms when they pass in front of her long hair and jacket.</li>
+        </ul>
+      </div>
+      <div class="callout">
+        <p><b>How we checked the alignment.</b> The diffusion clip was rendered from the same test video. Searching over time offsets, both our panel and the Wan2.2 panel match the driving video best at offset 0, and they match each other best at lag 0. The jumping jacks repeat every ~57 frames, so a few later offsets tie; none of them is better.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= DIFFUSION ================= -->
+<section class="block" id="diffusion">
+  <div class="wrap">
+    <p class="eyebrow">Comparison with a diffusion model</p>
+    <h2>Moving pixels vs. generating pixels</h2>
+    <p class="lead prose">Wan2.2-Animate generates every frame from scratch, conditioned on the reference image and the pose. We never generate pixels; we move the original drawing. Both approaches follow the pose (see above). They differ in what they keep and what they cost.</p>
+    <div class="player mt">
+      <video controls muted loop playsinline preload="none" poster="assets/poster/vs_wan22.jpg" aria-label="The original male drawing, our render doing jumping jacks, and the Wan2.2-Animate render, whose jacket changes from frame to frame">
+        <source src="assets/video/vs_wan22.mp4" type="video/mp4">
+      </video>
+      <p class="cap"><b>Original drawing | ours (check-in 2 renderer) | Wan2.2-Animate.</b> Watch the jacket on the right: the drawing has dark sleeves, a hood and an orange stripe. The diffusion model redraws it every frame, so the sleeves turn cream, the hood comes and goes, the stripe changes shape, and the body slides sideways. Ours keeps the artwork exactly, but the sleeves stretch when the arms go up. Wan2.2 was run with the official code and weights, default settings and one random seed.</p>
+    </div>
+    <div class="table-wrap mt">
+      <table>
+        <thead><tr><th style="width:20%"></th><th style="width:32%">Ours</th><th style="width:32%">Wan2.2-Animate</th><th>Better</th></tr></thead>
+        <tbody>
+          <tr><td>Appearance</td><td>Every body pixel is the original drawing. Colour histogram distance to the drawing: <b>0.128</b></td><td>Redraws the outfit; details drift between frames. Distance: 0.159</td><td class="win">Ours</td></tr>
+          <tr><td>Pose accuracy</td><td>3.9° mean limb-angle error (final renderer)</td><td>4.3°</td><td>Tie</td></tr>
+          <tr><td>Natural motion</td><td>Flat 2D warp: sleeves stretch, a turning body looks like paper</td><td>Smooth motion; the body can turn because the model can invent unseen views</td><td class="loss">Diffusion</td></tr>
+          <tr><td>Time</td><td>93 s for a 6-second clip, both characters</td><td>About 19.5 minutes</td><td class="win">Ours</td></tr>
+          <tr><td>Hardware</td><td>Laptop CPU, no GPU</td><td>A100 GPU, 57 GB of GPU memory</td><td class="win">Ours</td></tr>
+          <tr><td>Control</td><td>Deterministic, no training; every step can be inspected and fixed</td><td>Black box; a different seed gives a different video</td><td class="win">Ours</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Times were measured on different hardware, so they are an observed comparison, not a controlled benchmark (Wan2.2 took about 12.6× longer). Our 93 s is the check-in 2 renderer without finger tracking (262 s with it). The final renderer, with view swapping and the three filters, renders the 20-second dance (600 frames, both characters) from pre-extracted poses in 373 s on a 4-core cloud CPU, about 0.6 s per frame. The colour distance is the Bhattacharyya distance between Lab histograms of the character and of the drawing, averaged over 192 frames (lower is closer). It is a global measure, so it understates local changes like a sleeve changing colour.</p>
+  </div>
+</section>
+
+<!-- ================= ANIMALS ================= -->
+<section class="block" id="animals">
+  <div class="wrap">
+    <p class="eyebrow">Beyond humans</p>
+    <h2>Swap the skeleton, keep the mesh warp</h2>
+    <p class="lead prose">Our method is just a skeleton plus a mesh. If we swap the skeleton, the same warp can animate drawings that are not human. This is an early experiment.</p>
+    <div class="player">
+      <video controls muted loop playsinline preload="none" poster="assets/poster/animals.jpg" aria-label="A person crawling drives a dog and a foal drawing; a bear walk drives a tiger photo; arm sweeps flap an owl's wings">
+        <source src="assets/video/animals.mp4" type="video/mp4">
+      </video>
+      <p class="cap"><b>Crawl → dog and foal · bear walk → tiger · arm sweeps → owl wings.</b> The animals step in place: we drop the travel across the frame. Driving videos: Altaf Shah (Pexels), Prinzip Paleo and Get Strong with Emily (YouTube, CC BY). Dog, foal and owl drawings: Openclipart (public domain). Tiger photo: Wikimedia Commons (CC0).</p>
+    </div>
+    <div class="grid2 mt">
+      <div class="prose">
+        <h4>Four legs</h4>
+        <p>A pretrained animal pose network (RTMPose-m trained on AP-10K) finds 17 points on each drawing. It was trained on photos, not drawings, and still placed all 12 leg points correctly on both drawings; we added two points by hand (back of the head, tail tip). A fixed table says which human bone drives which animal bone: front legs follow the arms, hind legs follow the legs, the neck follows the head.</p>
+        <h4>Birds</h4>
+        <p>The arms drive the wings through a two-part wing skeleton placed by hand.</p>
+        <h4>Toward automatic transfer</h4>
+        <p>We trained a ResNet-18 router that sorts any picture into human, four-legged or bird (28,433 photos, paintings, clip art and sketches from PACS, DomainNet and CUB-200; 96.7% accuracy on 3,555 held-out images), and a bird keypoint model (ResNet-50 with a heatmap head, 15 points, 5,994 CUB-200 photos; 97.6% PCK@0.1 on 5,794 test photos). Both are early: the router calls our two anime characters birds (65% and 62%), since it saw only 1,141 human images, the bone mapping is still manual, and the bird model is not yet connected to the warp.</p>
+      </div>
+      <figure class="plain"><img src="assets/img/animal_rig.jpg" alt="Dog and foal drawings with their detected skeletons: red points from the pose network, orange points added by hand" loading="lazy"><figcaption>Animal rigs. Red: found by the pretrained network. Orange: added by hand.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ================= LIMITS ================= -->
+<section class="block" id="limits">
+  <div class="wrap">
+    <p class="eyebrow">Honest limits</p>
+    <h2>What did not work</h2>
+    <div class="grid2">
+      <div class="prose">
+        <ul class="tight">
+          <li><b>One flat drawing cannot turn around.</b> When the dancer turns sideways, our character still faces the camera, and it can look like a sheet of paper. Hands, shoes and heads turn; the body does not.</li>
+          <li><b>Sleeves stretch</b> when the arms go overhead. This is the classic weakness of 2D linear blend skinning.</li>
+          <li><b>Fast motion blurs the dancer's hands</b>, and the hand tracker then loses them. In the jumping-jack clip it finds the right hand in only about half of the frames; we fall back to the wrist direction and keep the current hand view.</li>
+          <li><b>Big anime heads</b> cover the hands when the dancer's hands are on top of her head.</li>
+        </ul>
+      </div>
+      <div class="prose">
+        <h4>Things we tried and dropped</h4>
+        <ul class="tight">
+          <li><b>3/4 body views and layered arms.</b> We drew the body from two 3/4 angles plus separate arm layers and switched bodies by shoulder depth. Technically it worked (156 of 1,059 frames used a 3/4 body), but the switches looked uncanny, so the final version keeps one front body.</li>
+          <li><b>Shading for depth.</b> Drop shadows under the front limbs and darkening the far side of the torso reduced the paper look, but changed the character's colours. We kept the original art colours.</li>
+          <li><b>Cross-fading views.</b> Replaced by hard cuts, because fades showed two heads at once.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PRIOR WORK ================= -->
+<section class="block" id="prior">
+  <div class="wrap">
+    <p class="eyebrow">Prior work, and what is ours</p>
+    <h2>What we started from</h2>
+    <div class="grid2">
+      <div class="prose">
+        <p><b>Animating a drawing with a skeleton and a mesh</b> is an old and good idea. As-rigid-as-possible shape manipulation [Igarashi et al. 2005] moves a 2D shape by dragging points, and Meta's Animated Drawings [Smith et al. 2023] rigs children's drawings automatically and retargets motion capture onto them. We follow the same recipe and use its character format.</p>
+        <p><b>Diffusion-based character animation</b> (Animate Anyone, MimicMotion, Wan-Animate) generates each frame from a reference image and a pose sequence. The results move naturally, but the model redraws the character and needs a large GPU. We compare against Wan2.2-Animate directly.</p>
+        <p><b>Building blocks we used as-is:</b> MediaPipe Pose, Hands and Face Landmarker (pretrained), RTMPose on AP-10K, the One-Euro filter, Delaunay triangulation, Dijkstra, Farneback optical flow and Laplacian pyramids.</p>
+      </div>
+      <div class="prose">
+        <p><b>What we built and decided:</b></p>
+        <ul class="tight">
+          <li>Our two characters and their extra hand, shoe and head views.</li>
+          <li>Proportion-aware retargeting for real dance video: foreshortening, torso fit, ground lock, draw order.</li>
+          <li>Geodesic skin weights, the neck pivot and the hair spring.</li>
+          <li>The view-switching logic for hands, shoes and heads, with its smoothing and timing.</li>
+          <li>Using three class methods (pyramid blending, unsharp masking, flow-based motion blur) inside the renderer.</li>
+          <li>The evaluation: pose accuracy by re-tracking the output, and the comparison with Wan2.2-Animate.</li>
+          <li>The animal experiments, the skeleton router and the bird keypoint model.</li>
+        </ul>
+        <p class="small muted"><b>AI use.</b> As the course allows, we used AI coding assistants to write much of the code. The design, the character art direction, the experiments, the choices between versions and the conclusions are ours, and we can explain every step above.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PAPER ================= -->
+<section class="block" id="paper">
+  <div class="wrap">
+    <p class="eyebrow">Paper</p>
+    <h2>Coming soon</h2>
+  </div>
+</section>
+
+<!-- ================= REFERENCES & CREDITS ================= -->
+<section class="block" id="refs">
+  <div class="wrap">
+    <p class="eyebrow">References and credits</p>
+    <div class="grid2">
+      <ol class="refs">
+        <li>V. Bazarevsky et al. BlazePose: On-device real-time body pose tracking. arXiv:2006.10204, 2020. (MediaPipe Pose)</li>
+        <li>F. Zhang et al. MediaPipe Hands: On-device real-time hand tracking. CVPR Workshops, 2020.</li>
+        <li>Y. Kartynnik et al. Real-time facial surface geometry from monocular video on mobile GPUs. arXiv:1907.06724, 2019.</li>
+        <li>H. J. Smith et al. A method for animating children's drawings of the human figure. ACM TOG, 2023.</li>
+        <li>T. Igarashi, T. Moscovich, J. F. Hughes. As-rigid-as-possible shape manipulation. ACM TOG (SIGGRAPH), 2005.</li>
+        <li>L. Hu et al. Animate Anyone: Consistent and controllable image-to-video synthesis for character animation. CVPR, 2024.</li>
+        <li>Y. Zhang et al. MimicMotion: High-quality human motion video generation with confidence-aware pose guidance. ICML, 2025.</li>
+        <li>G. Cheng et al. Wan-Animate: Unified character animation and replacement with holistic replication. arXiv:2509.14055, 2025.</li>
+        <li>P. J. Burt, E. H. Adelson. A multiresolution spline with application to image mosaics. ACM TOG, 1983.</li>
+        <li>G. Farnebäck. Two-frame motion estimation based on polynomial expansion. SCIA, 2003.</li>
+        <li>G. Casiez, N. Roussel, D. Vogel. 1€ filter: A simple speed-based low-pass filter for noisy input in interactive systems. CHI, 2012.</li>
+        <li>T. Jiang et al. RTMPose: Real-time multi-person pose estimation based on MMPose. arXiv:2303.07399, 2023.</li>
+        <li>H. Yu et al. AP-10K: A benchmark for animal pose estimation in the wild. NeurIPS Datasets and Benchmarks, 2021.</li>
+      </ol>
+      <div class="prose small">
+        <h4>Videos and images</h4>
+        <ul class="tight">
+          <li>Studio dance: Bilibili creator 扶摇阿窈啊, from the HybrIK repository (<code>examples/dance.mp4</code>, seconds 8–28).</li>
+          <li>Check-in 1 dance: Antoni Shkraba, Pexels.</li>
+          <li>Jumping jacks: our test clip (<code>test1.mp4</code>).</li>
+          <li>Animal driving videos: Altaf Shah (Pexels); Prinzip Paleo and Get Strong with Emily (YouTube, CC BY).</li>
+          <li>Dog, foal and owl drawings: Openclipart (public domain). Tiger: Wikimedia Commons (CC0).</li>
+          <li>Characters: designed by our team. Extra hand, shoe and head views generated from our art with an image-generation tool.</li>
+        </ul>
+        <h4>Thanks</h4>
+        <p>To the CS 180/280A course staff for their feedback at the check-ins.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap"><a href="https://bennywanc.github.io/">CS 180/280A Portfolio</a> · MotionClone · UC Berkeley, Fall 2026</div>
+</footer>
+
+</body>
+</html>
