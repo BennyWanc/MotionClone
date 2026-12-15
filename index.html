@@ -53,7 +53,7 @@
     </div>
 
     <div class="stats">
-      <div class="stat"><div class="num">1 drawing</div><div class="lbl">per character, plus a small set of pre-drawn hand, shoe and head views.</div></div>
+      <div class="stat"><div class="num">1 drawing</div><div class="lbl">per character, plus a small set of alternate hand, shoe and head views.</div></div>
       <div class="stat"><div class="num">3.9°</div><div class="lbl">mean limb-angle error on jumping jacks. The Wan2.2-Animate diffusion model gets 4.3° on the same clip.</div></div>
       <div class="stat"><div class="num">93 s</div><div class="lbl">for both characters on a laptop CPU using the check-in 2 renderer without finger tracking, on a 6-second clip.</div></div>
       <div class="stat"><div class="num">2 characters</div><div class="lbl">animated from the same performance, each with its own skeleton and artwork.</div></div>
@@ -77,7 +77,7 @@
           <img src="assets/img/male.png" alt="Male anime character in a beige and orange hooded jacket, standing in an A-pose" style="width:44%">
           <img src="assets/img/female.png" alt="Female anime character with teal hair, a cropped white jacket and shorts, standing in an A-pose" style="width:44%">
         </div>
-        <figcaption><b>Our two characters.</b> Designed by our team for this project. Each one is a single 1086×1448 PNG with a transparent background, in a front-facing A-pose.</figcaption>
+        <figcaption><b>Character artwork.</b> We used <a href="#ref-chatgpt">ChatGPT (OpenAI)</a> to generate both full-body illustrations from our prompts. Each character starts as a transparent PNG in a front-facing A-pose.</figcaption>
       </figure>
     </div>
   </div>
@@ -104,11 +104,11 @@
       </div>
       <div class="prose small">
         <h4><span class="tag ci1">Check-in 1</span> A working baseline</h4>
-        <p>We designed the two characters, ran the pose tracker on the artwork itself, and built the first renderer for body and fingers. It already followed jumping jacks and a stock dance clip, but sleeves smeared and the head was glued to the torso.</p>
+        <p>We ran the pose tracker on the two ChatGPT-generated illustrations, checked the joint positions and built our first renderer for the body and fingers. It already followed jumping jacks and a stock dance clip, but sleeves smeared and the head was glued to the torso.</p>
         <h4><span class="tag ci2">Check-in 2</span> Fixing the deformation</h4>
         <p>Skin weights measured through the drawing instead of through empty space, a neck pivot for head tilt, and a spring for the hair. We also ran our first baselines: a diffusion model and transfer to animals.</p>
         <h4><span class="tag fin">Final</span> Details and image quality</h4>
-        <p>Hands, shoes and heads now switch to pre-drawn views when they turn out of the picture plane. Three filters from class clean up the seams, the line sharpness and fast motion.</p>
+        <p>Hands, shoes and heads now switch between alternate views when they turn out of the picture plane. Three filters from class clean up the seams, the line sharpness and fast motion.</p>
       </div>
     </div>
   </div>
@@ -137,7 +137,7 @@
       <h3><span class="tag ci1">Check-in 1</span> Step 0: a skeleton for the drawing</h3>
       <div class="grid2">
         <div class="prose">
-          <p>We ran the same pretrained pose model on our artwork that we run on the video. This worked better than we expected: shoulders, elbows, wrists, hips, knees and ankles were found on both characters with visibility ≥ 0.98, even though the model was trained on photos of real people.</p>
+          <p>We ran the same pretrained pose model on the character illustrations and the driving video. This worked better than we expected: shoulders, elbows, wrists, hips, knees and ankles were found on both characters with visibility ≥ 0.98, even though the model was trained on photos of real people.</p>
           <p>Two points needed a hand fix. MediaPipe has no neck point (the midpoint of the shoulders falls on the chest), so we moved the neck to the base of the neck. On the male character the model put the nose on the forehead, because anime faces have different proportions. The lesson: <b>a pose model trained on people transfers well to anime bodies, but not to anime faces, hands and feet.</b> That is why those parts get special treatment later.</p>
         </div>
         <figure><img src="assets/img/keypoints.jpg" alt="Both characters with their detected skeletons drawn on top" loading="lazy"><figcaption>MediaPipe Pose keypoints on our two characters. The neck (both) and the male nose were corrected by hand.</figcaption></figure>
@@ -221,7 +221,7 @@
         </ul>
         <p>Raw signals flicker, so the first version swapped each hand about 17 times per 10 seconds. We smooth the signals with a centred Gaussian (σ = 3 frames, possible because we render offline), use hysteresis thresholds, and require a new state to hold for 6 frames. That brought it down to about 6.5 swaps per 10 seconds. We tried cross-fading between views, but 2–5 frame fades left a ghostly double head, so the final version cuts directly. Each view is pinned to the body at a pivot (wrist, ankle or chin) and scaled to the drawing's hand length, shoe width or face width.</p>
       </div>
-      <figure class="mt"><img src="assets/img/sprites.jpg" alt="Grid of extra views for both characters: hands in four poses, shoes from front to side, and heads in six directions" loading="lazy"><figcaption><b>The extra views.</b> We generated them with an image-generation tool, using our character art as the reference, then cut them out, removed stray background pixels and set the pivots with a script. They are used only for hands, shoes and heads; the body is always the original drawing.</figcaption></figure>
+      <figure class="mt"><img src="assets/img/sprites.jpg" alt="Grid of extra views for both characters: hands in four poses, shoes from front to side, and heads in six directions" loading="lazy"><figcaption><b>The extra views.</b> We gave <a href="#ref-chatgpt">ChatGPT</a> each full-body illustration as a reference to generate matching hand, shoe and head views. We cut out the parts, removed stray pixels and set the pivots with a script. The body keeps the original front view.</figcaption></figure>
     </div>
 
     <!-- Class filters -->
@@ -287,7 +287,7 @@
   <div class="wrap">
     <p class="eyebrow">Comparison with a diffusion model</p>
     <h2>Moving pixels vs. generating pixels</h2>
-    <p class="lead prose">Wan2.2-Animate generates every frame from scratch, conditioned on the reference image and the pose. We never generate pixels; we move the original drawing. Both approaches follow the pose (see above). They differ in what they keep and what they cost.</p>
+    <p class="lead prose">Wan2.2-Animate generates every frame from scratch, conditioned on the reference image and the pose. MotionClone uses a fixed set of illustrations prepared before animation. For each frame, our renderer warps the drawing and selects the appropriate hand, shoe and head views. Both approaches follow the pose (see above). They differ in what they keep and what they cost.</p>
     <div class="player mt">
       <video controls muted loop playsinline preload="none" poster="assets/poster/vs_wan22.jpg" aria-label="The original male drawing, our render doing jumping jacks, and the Wan2.2-Animate render, whose jacket changes from frame to frame">
         <source src="assets/video/vs_wan22.mp4" type="video/mp4">
@@ -354,7 +354,7 @@
       <div class="prose">
         <h4>Things we tried and dropped</h4>
         <ul class="tight">
-          <li><b>3/4 body views and layered arms.</b> We drew the body from two 3/4 angles plus separate arm layers and switched bodies by shoulder depth. Technically it worked (156 of 1,059 frames used a 3/4 body), but the switches looked uncanny, so the final version keeps one front body.</li>
+          <li><b>3/4 body views and layered arms.</b> We tested two three-quarter views with separate arm layers and used shoulder depth to choose the body view. Technically it worked (156 of 1,059 frames used a 3/4 body), but the switches looked uncanny, so the final version keeps one front body.</li>
           <li><b>Shading for depth.</b> Drop shadows under the front limbs and darkening the far side of the torso reduced the paper look, but changed the character's colours. We kept the original art colours.</li>
           <li><b>Cross-fading views.</b> Replaced by hard cuts, because fades showed two heads at once.</li>
         </ul>
@@ -377,7 +377,7 @@
       <div class="prose">
         <p><b>What we built and decided:</b></p>
         <ul class="tight">
-          <li>Our two characters and their extra hand, shoe and head views.</li>
+          <li>Art direction, image cleanup and character rigging.</li>
           <li>Proportion-aware retargeting for real dance video: foreshortening, torso fit, ground lock, draw order.</li>
           <li>Geodesic skin weights, the neck pivot and the hair spring.</li>
           <li>The view-switching logic for hands, shoes and heads, with its smoothing and timing.</li>
@@ -385,7 +385,7 @@
           <li>The evaluation: pose accuracy by re-tracking the output, and the comparison with Wan2.2-Animate.</li>
           <li>The animal experiments, the skeleton router and the bird keypoint model.</li>
         </ul>
-        <p class="small muted"><b>AI use.</b> As the course allows, we used AI coding assistants to write much of the code. The design, the character art direction, the experiments, the choices between versions and the conclusions are ours, and we can explain every step above.</p>
+        <p class="small muted"><b>AI use.</b> We used <a href="#ref-chatgpt">ChatGPT (OpenAI)</a> to generate the character illustrations and alternate views. We also used AI coding assistants to write much of the code. Our team directed the artwork, built the animation pipeline, ran the experiments and interpreted the results.</p>
       </div>
     </div>
   </div>
@@ -418,6 +418,7 @@
         <li>G. Casiez, N. Roussel, D. Vogel. 1€ filter: A simple speed-based low-pass filter for noisy input in interactive systems. CHI, 2012.</li>
         <li>T. Jiang et al. RTMPose: Real-time multi-person pose estimation based on MMPose. arXiv:2303.07399, 2023.</li>
         <li>H. Yu et al. AP-10K: A benchmark for animal pose estimation in the wild. NeurIPS Datasets and Benchmarks, 2021.</li>
+        <li id="ref-chatgpt">OpenAI. <a href="https://help.openai.com/en/articles/11084440-images-in-chatgpt"><i>Images in ChatGPT</i></a>. Image generation tool used for the character artwork, 2026.</li>
       </ol>
       <div class="prose small">
         <h4>Videos and images</h4>
@@ -427,7 +428,7 @@
           <li>Jumping jacks: our test clip (<code>test1.mp4</code>).</li>
           <li>Animal driving videos: Altaf Shah (Pexels); Prinzip Paleo and Get Strong with Emily (YouTube, CC BY).</li>
           <li>Dog, foal and owl drawings: Openclipart (public domain). Tiger: Wikimedia Commons (CC0).</li>
-          <li>Characters: designed by our team. Extra hand, shoe and head views generated from our art with an image-generation tool.</li>
+          <li><b>Anime characters.</b> ChatGPT (OpenAI) generated the two full-body drawings and the alternate hand, shoe and head views from our prompts. Our team prepared and rigged the images, then animated them with MotionClone.</li>
         </ul>
         <h4>Thanks</h4>
         <p>To the CS 180/280A course staff for their feedback at the check-ins.</p>
