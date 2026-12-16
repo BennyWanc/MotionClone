@@ -165,8 +165,8 @@
       <h3><span class="tag ci2">Check-in 2</span> Step 3: skin weights measured through the drawing</h3>
       <div class="grid2">
         <div class="prose">
-          <p>We triangulate the character mask (a 9-pixel grid plus contour points, Delaunay, about 5,500 points and 9,900 triangles) and skin it with linear blend skinning. Each mesh point <var>i</var> follows bone <var>b</var> with weight</p>
-          <div class="eq"><var>w</var><sub><var>ib</var></sub> ∝ exp( −( <var>D</var><sub><var>ib</var></sub><sup>2</sup> − min<sub><var>c</var></sub> <var>D</var><sub><var>ic</var></sub><sup>2</sup> ) / σ<sup>2</sup> )</div>
+          <p>We triangulate the character mask (a 9-pixel grid plus contour points, Delaunay, about 5,500 points and 9,900 triangles) and skin it with linear blend skinning. In the final renderer, each mesh point <var>i</var> follows bone <var>b</var> with weight</p>
+          <div class="eq"><var>w</var><sub><var>ib</var></sub> ∝ exp(−(<var>D</var><sub><var>ib</var></sub> − min<sub><var>c</var></sub> <var>D</var><sub><var>ic</var></sub>)<sup>2</sup> / σ<sup>2</sup>)</div>
           <p><b>Before:</b> <var>D</var> was the straight-line distance to the bone (σ = 18 px). A bone could reach across empty space, so the hip pulled on the jacket cuffs that rest against it, and one leg pulled on the other. <b>After:</b> <var>D</var> is the shortest path along mesh edges (Dijkstra), σ = 14 px. Influence now has to travel through the drawing itself.</p>
           <p class="muted small">The change is small in count but large where it matters: 18 of 987 points switch their main bone, and in the clip on the right 21 of 956 points move by more than 8 px (up to 69 px). They sit on the jacket cuffs, which now go up with the arms instead of hanging halfway to the hips.</p>
         </div>
@@ -200,9 +200,9 @@
             <p class="cap"><b>Driving video | before | after.</b> Before, the head was glued to the torso. After, it tilts about the neck and the hair lags behind on a spring.</p>
           </div>
           <div class="prose mt">
-            <p>We added a neck pivot <var>n</var>, a chin and a face centre to the character's skeleton. The head angle comes from the dancer's eye and ear lines relative to the torso, clamped to ±0.5 rad:</p>
-            <div class="eq">Δθ = clip( θ<sub>eyes, ears</sub> − θ<sub>torso</sub>, ±0.5 ) &nbsp;&nbsp;&nbsp; <var>v</var>′<sub><var>i</var></sub> = <var>n</var> + <var>R</var>( Δθ · <var>s</var>(<var>y</var><sub><var>i</var></sub>) ) ( <var>v</var><sub><var>i</var></sub> − <var>n</var> )</div>
-            <p><var>s</var>(<var>y</var>) rises smoothly from 0 at the neck to 1 at the chin, so the neck bends instead of snapping. If the eye and ear lines flip (the dancer turns away), the tilt falls back to the torso angle. Hair is not tracked at all: points outside the face circle follow the head through a damped spring, which gives the lag you expect from hair.</p>
+            <p>We added a neck pivot <var>n</var>, a chin and a face centre to the character's skeleton. In the final renderer, we multiply the tilt of the dancer’s eye line by 1.4, clamp it to ±40° and add it to the torso rotation.</p>
+            <div class="eq">Δθ<sub>head</sub> = Δθ<sub>torso</sub> + clip(1.4θ<sub>eyes</sub>, ±40°)<br><var>v</var>′<sub><var>i</var></sub> = <var>n</var>′ + <var>R</var>(Δθ<sub>head</sub>)(<var>v</var><sub><var>i</var></sub> − <var>n</var>)</div>
+            <p>Each rigid head vertex <var>v</var><sub><var>i</var></sub> rotates about the neck as the pivot moves from <var>n</var> to <var>n</var>′. We don’t track the hair. A damped spring lets it lag behind the head and then settle.</p>
           </div>
         </div>
         <figure class="plain"><img src="assets/img/head_rig.jpg" alt="Female character's upper body with the skeleton, the new neck pivot, chin and face centre, and the head mesh points coloured from face to hair" loading="lazy"><figcaption>The new head skeleton. Pale dots tilt with the face; dark red dots are hair and follow the spring.</figcaption></figure>
@@ -219,7 +219,7 @@
           <li><b>Shoes</b> (front, 45°, side, toe left or right): the heel-to-toe direction of the foot.</li>
           <li><b>Head</b> (front, 3/4, profile): the yaw of the face from the face landmarks.</li>
         </ul>
-        <p>Raw signals flicker, so the first version swapped each hand about 17 times per 10 seconds. We smooth the signals with a centred Gaussian (σ = 3 frames, possible because we render offline), use hysteresis thresholds, and require a new state to hold for 6 frames. That brought it down to about 6.5 swaps per 10 seconds. We tried cross-fading between views, but 2–5 frame fades left a ghostly double head, so the final version cuts directly. Each view is pinned to the body at a pivot (wrist, ankle or chin) and scaled to the drawing's hand length, shoe width or face width.</p>
+        <p>Raw signals flicker, so the first version swapped each hand about 17 times per 10 seconds. We smooth the signals with a centred Gaussian (σ = 3 frames, possible because we render offline), use hysteresis thresholds, and require a new state to hold for 8 consecutive frames. In the final 20-second studio dance, the right hand switched views 7 times and the left hand 11 times, averaging 4.5 switches per hand per 10 seconds. Fades of 2–5 frames left a ghostly double head, so we blend the two views for just one frame. Each view is pinned to the body at a pivot (wrist, ankle or chin) and scaled to the drawing's hand length, shoe width or face width.</p>
       </div>
       <figure class="mt"><img src="assets/img/sprites.jpg" alt="Grid of extra views for both characters: hands in four poses, shoes from front to side, and heads in six directions" loading="lazy"><figcaption><b>The extra views.</b> We gave <a href="#ref-chatgpt">ChatGPT</a> each full-body illustration as a reference to generate matching hand, shoe and head views. We cut out the parts, removed stray pixels and set the pivots with a script. The body keeps the original front view.</figcaption></figure>
     </div>
@@ -264,7 +264,7 @@
         </tbody>
       </table>
     </div>
-    <p class="note">MediaPipe Pose (heavy) on every frame; a limb is scored when both of its end points are visible in the driving video. The jumping-jack clip is the first 192 frames of our test clip; on the whole 17.5 s clip the final renderer scores 3.9° (check-in 2: 6.8°).</p>
+    <p class="note">We run MediaPipe Pose (heavy) on every frame. We include a limb in the mean and median angle errors only when both endpoints have visibility scores above 0.5 in both the driving video and the animation. The jumping-jack clip is the first 192 frames of our test clip; on the whole 17.5 s clip the final renderer scores 3.9° (check-in 2: 6.8°).</p>
 
     <div class="grid2 mt">
       <div class="prose">
@@ -356,7 +356,7 @@
         <ul class="tight">
           <li><b>3/4 body views and layered arms.</b> We tested two three-quarter views with separate arm layers and used shoulder depth to choose the body view. Technically it worked (156 of 1,059 frames used a 3/4 body), but the switches looked uncanny, so the final version keeps one front body.</li>
           <li><b>Shading for depth.</b> Drop shadows under the front limbs and darkening the far side of the torso reduced the paper look, but changed the character's colours. We kept the original art colours.</li>
-          <li><b>Cross-fading views.</b> Replaced by hard cuts, because fades showed two heads at once.</li>
+          <li><b>Longer cross-fades.</b> Fades of 2–5 frames showed two heads at once, so we kept a one-frame blend.</li>
         </ul>
       </div>
     </div>
